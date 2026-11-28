@@ -1,0 +1,39 @@
+from pathlib import Path
+
+import pytest
+
+from iching_risk import journal
+
+
+@pytest.fixture
+def journals(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "JOURNALS_DIR", tmp_path)
+    return tmp_path
+
+
+def test_owners_do_not_share_files(journals: Path):
+    journal.upsert("user-a", "2026-11-27", action="加倉", pnl=1.0)
+    journal.upsert("user-b", "2026-11-27", action="觀望", pnl=-0.4)
+    assert journal.load("user-a")["2026-11-27"]["action"] == "加倉"
+    assert journal.load("user-b")["2026-11-27"]["action"] == "觀望"
+    files = list(journals.rglob("*.json"))
+    assert len(files) == 2
+
+
+def test_rejects_bad_date(journals: Path):
+    with pytest.raises(journal.JournalError):
+        journal.upsert("user-a", "../etc/passwd", action="加倉")
+    assert list(journals.rglob("*.json")) == []
+
+
+def test_size_limit(journals: Path, monkeypatch):
+    monkeypatch.setattr(journal, "MAX_BYTES", 80)
+    journal.upsert("user-a", "2026-11-27", action="觀望", pnl=0.1)
+    with pytest.raises(journal.JournalError):
+        journal.upsert("user-a", "2026-11-26", action="觀望", pnl=0.1)
+
+
+def test_cli_owner_isolated_from_web_user(journals: Path):
+    journal.upsert(journal.CLI_OWNER, "2026-11-27", action="減倉", stage="cli")
+    assert journal.load("user-a") == {}
+    assert journal.load(journal.CLI_OWNER, "cli")["2026-11-27"]["action"] == "減倉"
