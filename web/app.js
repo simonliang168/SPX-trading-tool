@@ -1,8 +1,11 @@
 const YANG = "#1F8A65";
 const YIN = "#E10600";
+const LOCAL_KEY = "iching-risk-journal-v1";
 
 const state = {
   data: null,
+  journal: {},
+  journalSource: "local",
 };
 
 function el(tag, attrs = {}, children = []) {
@@ -25,28 +28,95 @@ function tone(text, good) {
   return el("span", { class: good ? "good" : "bad" }, text);
 }
 
+function isFollowed(row, action) {
+  if (!action) return false;
+  if (row.risk === "低") return action === "加倉";
+  if (row.risk === "高") return action === "減倉" || action === "觀望";
+  return false;
+}
+
+function overlay(daily, journal) {
+  const data = { ...daily, history: (daily.history || []).map((row) => ({ ...row })) };
+  let sum = 0;
+  let n = 0;
+  for (const row of data.history) {
+    const entry = journal[row.date] || {};
+    row.action = entry.action || "—";
+    row.pnl = entry.pnl == null || entry.pnl === "" ? null : Number(entry.pnl);
+    if (isFollowed(row, entry.action) && row.pnl != null && !Number.isNaN(row.pnl)) {
+      sum += row.pnl;
+      n += 1;
+    }
+  }
+  const today = journal[data.date] || {};
+  data.today_action = today.action || null;
+  data.today_pnl = today.pnl == null || today.pnl === "" ? null : today.pnl;
+  data.followed_sum = sum;
+  data.followed_n = n;
+  data.conclusion_allowed = n >= 30;
+  return data;
+}
+
+function readLocalJournal() {
+  try {
+    const data = JSON.parse(localStorage.getItem(LOCAL_KEY) || "{}");
+    return data && typeof data === "object" ? data : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalJournal(journal) {
+  localStorage.setItem(LOCAL_KEY, JSON.stringify(journal));
+}
+
 async function api(path, opts) {
   const res = await fetch(path, opts);
   if (!res.ok) {
-    let msg = res.statusText;
+    const error = new Error(res.statusText);
+    error.status = res.status;
     try {
       const body = await res.json();
-      msg = body.error || msg;
+      error.message = body.error || res.statusText;
     } catch {
       /* ignore */
     }
-    throw new Error(msg);
+    throw error;
   }
   return res.json();
 }
 
+async function loadJournal() {
+  try {
+    const res = await fetch("/api/journal", { cache: "no-store" });
+    if (res.status === 401) {
+      return { source: "local", data: readLocalJournal() };
+    }
+    if (!res.ok) throw new Error("journal");
+    return { source: "server", data: await res.json() };
+  } catch {
+    return { source: "local", data: readLocalJournal() };
+  }
+}
+
 async function saveJournal(payload) {
-  await api("/api/journal", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  state.data = await api("/api/daily");
+  if (state.journalSource === "local") {
+    const next = { ...state.journal };
+    const entry = { ...(next[payload.date] || {}) };
+    if (payload.action) entry.action = payload.action;
+    if (payload.pnl != null && payload.pnl !== "") entry.pnl = payload.pnl;
+    next[payload.date] = entry;
+    writeLocalJournal(next);
+    state.journal = next;
+  } else {
+    state.journal = await api("/api/journal", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  }
+  const daily = await api("/api/daily");
+  state.data = overlay(daily, state.journal);
   render();
 }
 
@@ -189,7 +259,10 @@ function render() {
 async function boot() {
   const status = document.getElementById("status");
   try {
-    state.data = await api("/api/daily");
+    const [daily, journal] = await Promise.all([api("/api/daily"), loadJournal()]);
+    state.journal = journal.data;
+    state.journalSource = journal.source;
+    state.data = overlay(daily, state.journal);
     render();
   } catch (err) {
     status.textContent = `載入失敗：${err.message}`;

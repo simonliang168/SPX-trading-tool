@@ -1,0 +1,59 @@
+from iching_risk.server import create_app
+
+
+def test_journal_put_requires_identity(monkeypatch):
+    monkeypatch.setattr(
+        "iching_risk.server.viewer_from_headers",
+        lambda headers: {"verified": False, "reason": "missing_header"},
+    )
+    client = create_app().test_client()
+    response = client.put("/api/journal", json={"date": "2026-11-27", "action": "觀望"})
+    assert response.status_code == 401
+    assert response.headers.get("Cache-Control") == "private, no-store"
+
+
+def test_journal_get_requires_identity(monkeypatch):
+    monkeypatch.setattr(
+        "iching_risk.server.viewer_from_headers",
+        lambda headers: {"verified": False, "reason": "missing_header"},
+    )
+    client = create_app().test_client()
+    response = client.get("/api/journal")
+    assert response.status_code == 401
+
+
+def test_journal_put_is_per_viewer(tmp_path, monkeypatch):
+    monkeypatch.setattr("iching_risk.journal.JOURNALS_DIR", tmp_path)
+
+    def viewer(headers):
+        return {"verified": True, "sub": headers.get("X-Test-User"), "stage": "test"}
+
+    monkeypatch.setattr("iching_risk.server.viewer_from_headers", viewer)
+    client = create_app().test_client()
+    first = client.put(
+        "/api/journal",
+        json={"date": "2026-11-27", "action": "加倉"},
+        headers={"X-Test-User": "user-a"},
+    )
+    second = client.put(
+        "/api/journal",
+        json={"date": "2026-11-27", "action": "觀望"},
+        headers={"X-Test-User": "user-b"},
+    )
+    assert first.status_code == 200
+    assert second.status_code == 200
+    a = client.get("/api/journal", headers={"X-Test-User": "user-a"})
+    b = client.get("/api/journal", headers={"X-Test-User": "user-b"})
+    assert a.get_json()["2026-11-27"]["action"] == "加倉"
+    assert b.get_json()["2026-11-27"]["action"] == "觀望"
+
+
+def test_daily_stays_public(monkeypatch):
+    monkeypatch.setattr(
+        "iching_risk.server.market_payload",
+        lambda: {"date": "2026-11-27", "name": "遯", "history": []},
+    )
+    client = create_app().test_client()
+    response = client.get("/api/daily")
+    assert response.status_code == 200
+    assert response.get_json()["name"] == "遯"

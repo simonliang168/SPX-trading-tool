@@ -5,6 +5,7 @@ __pycache__/
 venv/
 data/cache.json
 data/journal.json
+data/journals/
 .DS_Store
 *.egg-info/
 dist/
