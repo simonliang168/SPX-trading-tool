@@ -98,6 +98,10 @@ def _read_fallback() -> dict[str, Any] | None:
     return _read_cache() or _read_json(SEED_PATH) or _read_package_seed()
 
 
+def static_payload() -> dict[str, Any] | None:
+    return _read_json(PACKAGE_DIR / "daily_payload.json")
+
+
 def _write_cache(payload: dict[str, Any]) -> None:
     try:
         CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -140,37 +144,52 @@ def _download_live() -> tuple[Any, Any]:
     return _download("^GSPC"), _download("^VIX", period="6mo")
 
 
-def fetch_market(force: bool = False) -> tuple[list[Bar], dict[date, tuple[float, float | None]]]:
-    """Return SPX closed bars and VIX close/prev by date."""
+def _live_or_raise() -> tuple[list[Bar], dict[date, tuple[float, float | None]]]:
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        spx_df, vix_df = pool.submit(_download_live).result(timeout=DOWNLOAD_TIMEOUT_S)
+    if spx_df is None or spx_df.empty:
+        raise RuntimeError("未能下載 ^GSPC")
+    bars = _drop_unclosed(_to_bars(spx_df))
+    vix_bars = _drop_unclosed(_to_bars(vix_df)) if vix_df is not None and not vix_df.empty else []
+    vix_map: dict[date, tuple[float, float | None]] = {}
+    prev = None
+    vix_payload = []
+    for bar in vix_bars:
+        vix_map[bar.date] = (bar.close, prev)
+        vix_payload.append({"date": bar.date.isoformat(), "close": bar.close})
+        prev = bar.close
+    _write_cache(
+        {
+            "as_of": last_closed_session_date().isoformat(),
+            "spx": [{"date": b.date.isoformat(), "open": b.open, "close": b.close} for b in bars],
+            "vix": vix_payload,
+        }
+    )
+    return bars, vix_map
+
+
+def fetch_market(force: bool = False, *, allow_network: bool = False) -> tuple[list[Bar], dict[date, tuple[float, float | None]]]:
+    """Return SPX closed bars and VIX close/prev by date.
+
+    The web daily page does not wait on Yahoo: it uses cache/seed first.
+    """
     cutoff = last_closed_session_date()
     cached = None if force else _read_cache()
     if cached and cached.get("as_of") == cutoff.isoformat() and cached.get("spx"):
         return _market_from_cache(cached)
 
-    try:
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            spx_df, vix_df = pool.submit(_download_live).result(timeout=DOWNLOAD_TIMEOUT_S)
-        if spx_df is None or spx_df.empty:
-            raise RuntimeError("未能下載 ^GSPC")
-        bars = _drop_unclosed(_to_bars(spx_df))
-        vix_bars = _drop_unclosed(_to_bars(vix_df)) if vix_df is not None and not vix_df.empty else []
-        vix_map: dict[date, tuple[float, float | None]] = {}
-        prev = None
-        vix_payload = []
-        for bar in vix_bars:
-            vix_map[bar.date] = (bar.close, prev)
-            vix_payload.append({"date": bar.date.isoformat(), "close": bar.close})
-            prev = bar.close
-        _write_cache(
-            {
-                "as_of": cutoff.isoformat(),
-                "spx": [{"date": b.date.isoformat(), "open": b.open, "close": b.close} for b in bars],
-                "vix": vix_payload,
-            }
-        )
-        return bars, vix_map
-    except Exception:
-        stale = _read_fallback()
-        if stale and stale.get("spx"):
-            return _market_from_cache(stale)
-        raise RuntimeError("市場數據暫時無法取得")
+    stale = _read_fallback()
+    if stale and stale.get("spx") and not force and not allow_network:
+        return _market_from_cache(stale)
+
+    if allow_network or force:
+        try:
+            return _live_or_raise()
+        except Exception:
+            if stale and stale.get("spx"):
+                return _market_from_cache(stale)
+            raise RuntimeError("市場數據暫時無法取得") from None
+
+    if stale and stale.get("spx"):
+        return _market_from_cache(stale)
+    raise RuntimeError("市場數據暫時無法取得")

@@ -26,7 +26,7 @@ def _bar(yang: bool) -> str:
 
 
 def print_today() -> int:
-    bars, vix = fetch_market()
+    bars, vix = fetch_market(allow_network=True)
     reports = history_reports(bars, vix_by_date=vix, last_n=40)
     if not reports:
         print("數據不足", file=sys.stderr)
@@ -77,7 +77,7 @@ def print_today() -> int:
 
 
 def cmd_log(args: argparse.Namespace) -> int:
-    bars, vix = fetch_market()
+    bars, vix = fetch_market(allow_network=True)
     reports = history_reports(bars, vix_by_date=vix, last_n=2)
     date_key = args.date or reports[-1].date.isoformat()
     pnl = None if args.pnl is None else float(args.pnl)
@@ -87,7 +87,7 @@ def cmd_log(args: argparse.Namespace) -> int:
 
 
 def cmd_review() -> int:
-    bars, vix = fetch_market()
+    bars, vix = fetch_market(allow_network=True)
     reports = history_reports(bars, vix_by_date=vix, last_n=40)
     rows, followed_sum, followed_n = review_rows(reports, load_journal(CLI_OWNER, "cli"))
     print(f"照做 {followed_n} 日次日 P&L  {followed_sum:.1f}%")
