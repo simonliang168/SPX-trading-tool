@@ -80,6 +80,8 @@ def create_app() -> Flask:
             return jsonify(market_payload())
         except RuntimeError as exc:
             return jsonify({"error": str(exc)}), 503
+        except Exception:
+            return jsonify({"error": "市場數據暫時無法取得"}), 503
 
     @app.get("/api/journal")
     def get_journal():
@@ -115,6 +117,8 @@ def create_app() -> Flask:
             )
         except (TypeError, JournalError, ValueError) as exc:
             return jsonify({"error": str(exc)}), 400, PRIVATE
+        except Exception:
+            return jsonify({"error": "無法儲存"}), 400, PRIVATE
         return jsonify(journal), 200, PRIVATE
 
     return app

@@ -73,14 +73,15 @@ function writeLocalJournal(journal) {
 async function api(path, opts) {
   const res = await fetch(path, opts);
   if (!res.ok) {
-    const error = new Error(res.statusText);
-    error.status = res.status;
+    let message = res.statusText || "市場數據暫時無法取得";
     try {
       const body = await res.json();
-      error.message = body.error || res.statusText;
+      message = body.error || message;
     } catch {
       /* ignore */
     }
+    const error = new Error(message);
+    error.status = res.status;
     throw error;
   }
   return res.json();
@@ -265,7 +266,7 @@ async function boot() {
     state.data = overlay(daily, state.journal);
     render();
   } catch (err) {
-    status.textContent = `載入失敗：${err.message}`;
+    status.textContent = `載入失敗：${err.message || "市場數據暫時無法取得"}`;
   }
 }
 
