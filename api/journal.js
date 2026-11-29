@@ -1,10 +1,8 @@
 import { getIdentity } from "../cursor/identity.js";
 import { spawn } from "node:child_process";
+import { allow } from "./ratelimit.js";
 
 const MAX_BODY = 4096;
-const WINDOW_MS = 60_000;
-const MAX_HITS = 30;
-const hits = new Map();
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -14,18 +12,6 @@ function json(body, status = 200) {
       "cache-control": "private, no-store",
     },
   });
-}
-
-function allow(owner) {
-  const now = Date.now();
-  const recent = (hits.get(owner) || []).filter((t) => now - t < WINDOW_MS);
-  if (recent.length >= MAX_HITS) {
-    hits.set(owner, recent);
-    return false;
-  }
-  recent.push(now);
-  hits.set(owner, recent);
-  return true;
 }
 
 function pythonJson(args, input) {
