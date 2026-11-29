@@ -46,7 +46,7 @@ const server = createServer(async (req, res) => {
   try {
     const path = (req.url || "/").split("?")[0];
     if (path === "/api/daily" && req.method === "GET") {
-      await sendWeb(await dailyGet(), res);
+      await sendWeb(await dailyGet(await toWebRequest(req)), res);
       return;
     }
     if (path === "/api/journal" && req.method === "GET") {

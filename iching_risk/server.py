@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 from flask import Flask, jsonify, request, send_from_directory
@@ -17,9 +18,25 @@ from iching_risk.ratelimit import allow as rate_allow
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 MAX_BODY = 4096
 PRIVATE = {"Cache-Control": "private, no-store"}
+TOO_MANY = {"Retry-After": "60"}
+DAILY_IP_LIMIT = 20
+DAILY_GLOBAL_LIMIT = 60
+DAILY_CACHE_TTL = 30.0
+_DAILY_CACHE: tuple[float, dict] | None = None
+
+
+def _client_key() -> str:
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip() or "anon"
+    return request.remote_addr or "anon"
 
 
 def market_payload() -> dict:
+    global _DAILY_CACHE
+    now = time.monotonic()
+    if _DAILY_CACHE and now - _DAILY_CACHE[0] < DAILY_CACHE_TTL:
+        return _DAILY_CACHE[1]
     bars, vix = fetch_market()
     reports = history_reports(bars, vix_by_date=vix, last_n=40)
     if not reports:
@@ -33,6 +50,7 @@ def market_payload() -> dict:
     payload["conclusion_allowed"] = conclusion_allowed(0)
     payload["today_action"] = None
     payload["today_pnl"] = None
+    _DAILY_CACHE = (now, payload)
     return payload
 
 
@@ -53,6 +71,11 @@ def create_app() -> Flask:
 
     @app.get("/api/daily")
     def daily():
+        ip_key = f"daily:{_client_key()}"
+        if not rate_allow("daily:global", limit=DAILY_GLOBAL_LIMIT) or not rate_allow(
+            ip_key, limit=DAILY_IP_LIMIT
+        ):
+            return jsonify({"error": "請求過於頻繁"}), 429, TOO_MANY
         try:
             return jsonify(market_payload())
         except RuntimeError as exc:

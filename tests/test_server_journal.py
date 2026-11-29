@@ -57,3 +57,19 @@ def test_daily_stays_public(monkeypatch):
     response = client.get("/api/daily")
     assert response.status_code == 200
     assert response.get_json()["name"] == "遯"
+
+
+def test_daily_rate_limit_skips_market(monkeypatch):
+    monkeypatch.setattr("iching_risk.server.rate_allow", lambda *args, **kwargs: False)
+    called = {"n": 0}
+
+    def payload():
+        called["n"] += 1
+        return {"date": "2026-11-27", "name": "遯", "history": []}
+
+    monkeypatch.setattr("iching_risk.server.market_payload", payload)
+    response = create_app().test_client().get("/api/daily")
+    assert response.status_code == 429
+    assert response.get_json()["error"] == "請求過於頻繁"
+    assert response.headers.get("Retry-After") == "60"
+    assert called["n"] == 0
