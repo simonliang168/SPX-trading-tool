@@ -46,6 +46,18 @@ def test_fetch_market_falls_back_to_seed(tmp_path, monkeypatch):
     assert vix == {}
 
 
+def test_web_fetch_skips_network(monkeypatch):
+    from iching_risk import market
+
+    monkeypatch.setattr(
+        market,
+        "_download_live",
+        lambda: (_ for _ in ()).throw(AssertionError("network")),
+    )
+    bars, _ = market.fetch_market(allow_network=False)
+    assert len(bars) >= 6
+
+
 def test_fetch_market_uses_package_seed_without_yfinance(tmp_path, monkeypatch):
     from iching_risk import market
 

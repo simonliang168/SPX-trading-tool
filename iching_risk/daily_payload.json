@@ -1,0 +1,212 @@
+{
+  "date": "2026-11-27",
+  "name": "遯",
+  "cast": "凶",
+  "risk": "高",
+  "lower": "艮",
+  "upper": "乾",
+  "classic": "亨，小利貞。",
+  "vernacular": "天下有山，退避。剛在外、止在內，氣勢要退，退則通，進則滯。",
+  "market": "賣壓如山，買盤該退。減倉或觀望是正着，不逃的倉用止損逼退。",
+  "spx": 7297,
+  "spx_up": true,
+  "vix": 24,
+  "vix_up": false,
+  "lines": [
+    {
+      "yao": "上爻",
+      "date": "2026-11-27",
+      "close": 7297,
+      "close_text": "7,297",
+      "up": true,
+      "label": "陽",
+      "color": "#1F8A65",
+      "trigram": ""
+    },
+    {
+      "yao": "五爻",
+      "date": "2026-11-25",
+      "close": 7183,
+      "close_text": "7,183",
+      "up": true,
+      "label": "陽",
+      "color": "#1F8A65",
+      "trigram": "乾"
+    },
+    {
+      "yao": "四爻",
+      "date": "2026-11-24",
+      "close": 7201,
+      "close_text": "7,201",
+      "up": true,
+      "label": "陽",
+      "color": "#1F8A65",
+      "trigram": ""
+    },
+    {
+      "yao": "三爻",
+      "date": "2026-11-23",
+      "close": 7237,
+      "close_text": "7,237",
+      "up": true,
+      "label": "陽",
+      "color": "#1F8A65",
+      "trigram": ""
+    },
+    {
+      "yao": "二爻",
+      "date": "2026-11-20",
+      "close": 6910,
+      "close_text": "6,910",
+      "up": false,
+      "label": "陰",
+      "color": "#E10600",
+      "trigram": "艮"
+    },
+    {
+      "yao": "初爻",
+      "date": "2026-11-19",
+      "close": 7176,
+      "close_text": "7,176",
+      "up": false,
+      "label": "陰",
+      "color": "#E10600",
+      "trigram": ""
+    }
+  ],
+  "date_label": "2026-Nov-27 (Fri)",
+  "classic_display": "亨\n小利貞。",
+  "spx_text": "7,297 ↑",
+  "spx_color": "#1F8A65",
+  "vix_text": "24 ↓",
+  "vix_color": "#E10600",
+  "yang_color": "#1F8A65",
+  "yin_color": "#E10600",
+  "history": [
+    {
+      "date": "2026-11-11",
+      "date_short": "11-11",
+      "name": "无妄",
+      "cast": "凶",
+      "risk": "高",
+      "action": "—",
+      "pnl": null,
+      "followed": false
+    },
+    {
+      "date": "2026-11-12",
+      "date_short": "11-12",
+      "name": "遯",
+      "cast": "凶",
+      "risk": "高",
+      "action": "—",
+      "pnl": null,
+      "followed": false
+    },
+    {
+      "date": "2026-11-13",
+      "date_short": "11-13",
+      "name": "大過",
+      "cast": "凶",
+      "risk": "高",
+      "action": "—",
+      "pnl": null,
+      "followed": false
+    },
+    {
+      "date": "2026-11-16",
+      "date_short": "11-16",
+      "name": "大壯",
+      "cast": "吉",
+      "risk": "高",
+      "action": "—",
+      "pnl": null,
+      "followed": false
+    },
+    {
+      "date": "2026-11-17",
+      "date_short": "11-17",
+      "name": "泰",
+      "cast": "吉",
+      "risk": "高",
+      "action": "—",
+      "pnl": null,
+      "followed": false
+    },
+    {
+      "date": "2026-11-18",
+      "date_short": "11-18",
+      "name": "臨",
+      "cast": "凶",
+      "risk": "高",
+      "action": "—",
+      "pnl": null,
+      "followed": false
+    },
+    {
+      "date": "2026-11-19",
+      "date_short": "11-19",
+      "name": "復",
+      "cast": "凶",
+      "risk": "高",
+      "action": "—",
+      "pnl": null,
+      "followed": false
+    },
+    {
+      "date": "2026-11-20",
+      "date_short": "11-20",
+      "name": "坤",
+      "cast": "凶",
+      "risk": "高",
+      "action": "—",
+      "pnl": null,
+      "followed": false
+    },
+    {
+      "date": "2026-11-23",
+      "date_short": "11-23",
+      "name": "剝",
+      "cast": "凶",
+      "risk": "高",
+      "action": "—",
+      "pnl": null,
+      "followed": false
+    },
+    {
+      "date": "2026-11-24",
+      "date_short": "11-24",
+      "name": "觀",
+      "cast": "凶",
+      "risk": "高",
+      "action": "—",
+      "pnl": null,
+      "followed": false
+    },
+    {
+      "date": "2026-11-25",
+      "date_short": "11-25",
+      "name": "否",
+      "cast": "凶",
+      "risk": "高",
+      "action": "—",
+      "pnl": null,
+      "followed": false
+    },
+    {
+      "date": "2026-11-27",
+      "date_short": "11-27",
+      "name": "遯",
+      "cast": "凶",
+      "risk": "高",
+      "action": "—",
+      "pnl": null,
+      "followed": false
+    }
+  ],
+  "followed_sum": 0.0,
+  "followed_n": 0,
+  "conclusion_allowed": false,
+  "today_action": null,
+  "today_pnl": null
+}

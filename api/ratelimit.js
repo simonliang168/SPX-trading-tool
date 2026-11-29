@@ -13,9 +13,6 @@ export function allow(key, limit = 30) {
   return true;
 }
 
-export function clientKey(request) {
-  if (!request || !request.headers) return "anon";
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim() || "anon";
+export function clientKey() {
   return "anon";
 }

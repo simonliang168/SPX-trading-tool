@@ -13,6 +13,7 @@ from iching_risk.journal import JournalError
 from iching_risk.journal import load as load_journal
 from iching_risk.journal import upsert
 from iching_risk.market import fetch_market
+from iching_risk.market import static_payload
 from iching_risk.ratelimit import allow as rate_allow
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
@@ -26,9 +27,6 @@ _DAILY_CACHE: tuple[float, dict] | None = None
 
 
 def _client_key() -> str:
-    forwarded = request.headers.get("X-Forwarded-For", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip() or "anon"
     return request.remote_addr or "anon"
 
 
@@ -37,19 +35,24 @@ def market_payload() -> dict:
     now = time.monotonic()
     if _DAILY_CACHE and now - _DAILY_CACHE[0] < DAILY_CACHE_TTL:
         return _DAILY_CACHE[1]
-    bars, vix = fetch_market()
-    reports = history_reports(bars, vix_by_date=vix, last_n=40)
-    if not reports:
-        raise RuntimeError("數據不足")
-    today = reports[-1]
-    rows, _, _ = review_rows(reports, {})
-    payload = today.as_public_dict()
-    payload["history"] = rows[-12:]
-    payload["followed_sum"] = 0.0
-    payload["followed_n"] = 0
-    payload["conclusion_allowed"] = conclusion_allowed(0)
-    payload["today_action"] = None
-    payload["today_pnl"] = None
+    try:
+        bars, vix = fetch_market(allow_network=False)
+        reports = history_reports(bars, vix_by_date=vix, last_n=40)
+        if not reports:
+            raise RuntimeError("數據不足")
+        today = reports[-1]
+        rows, _, _ = review_rows(reports, {})
+        payload = today.as_public_dict()
+        payload["history"] = rows[-12:]
+        payload["followed_sum"] = 0.0
+        payload["followed_n"] = 0
+        payload["conclusion_allowed"] = conclusion_allowed(0)
+        payload["today_action"] = None
+        payload["today_pnl"] = None
+    except Exception:
+        payload = static_payload()
+        if not payload:
+            raise
     _DAILY_CACHE = (now, payload)
     return payload
 

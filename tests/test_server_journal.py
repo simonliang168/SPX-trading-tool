@@ -48,6 +48,22 @@ def test_journal_put_is_per_viewer(tmp_path, monkeypatch):
     assert b.get_json()["2026-11-27"]["action"] == "觀望"
 
 
+def test_daily_serves_static_payload_if_market_fails(monkeypatch):
+    import iching_risk.server as server
+
+    server._DAILY_CACHE = None
+    monkeypatch.setattr(
+        server,
+        "fetch_market",
+        lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("blocked")),
+    )
+    response = server.create_app().test_client().get("/api/daily")
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["name"]
+    assert body["date"]
+
+
 def test_daily_stays_public(monkeypatch):
     monkeypatch.setattr(
         "iching_risk.server.market_payload",
