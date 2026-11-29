@@ -1,6 +1,10 @@
 from datetime import date, timedelta
 
 from iching_risk.engine import (
+    YANG,
+    YAO_YANG,
+    YAO_YIN,
+    YIN,
     Bar,
     bars_to_code,
     followed,
@@ -12,6 +16,7 @@ from iching_risk.engine import (
     risk_level,
 )
 from iching_risk.hexagrams import AUSPICIOUS_CODES, HEXAGRAMS, lookup
+from iching_risk.yao_texts import YAO_TEXTS, yao_title
 
 
 def yang(day, close=100.0):
@@ -97,8 +102,62 @@ def test_tai_copy():
 
 def test_no_buy_signal_words():
     blob = "\n".join(text for entry in HEXAGRAMS.values() for text in entry)
+    blob += "\n".join(t for lines in YAO_TEXTS.values() for t in lines)
     assert "宜買" not in blob
     assert "必升" not in blob
+
+
+def test_sixty_four_yao_texts():
+    assert set(YAO_TEXTS) == set(HEXAGRAMS)
+    for code, lines in YAO_TEXTS.items():
+        assert len(lines) == 6
+        assert all(line.strip() for line in lines)
+        info = lookup(code)
+        assert len(info["yao"]) == 6
+        assert info["yao"][0]["title"].startswith("初")
+        assert info["yao"][-1]["title"].startswith("上")
+
+
+def test_dun_yao_ci_and_drawing_order():
+    info = lookup(0b111100)
+    assert info["name"] == "遯"
+    assert info["classic"] == "亨，小利貞。"
+    titles = [row["title"] for row in info["yao"]]
+    assert titles == ["初六", "六二", "九三", "九四", "九五", "上九"]
+    assert info["yao"][0]["text"] == "遯尾，厲，勿用有攸往。"
+    assert info["yao"][5]["text"] == "肥遯，无不利。"
+    start = date(2026, 11, 1)
+    bars = [yin(start + timedelta(days=i), close=100 + i) for i in range(20)]
+    # last 6: 陰陰陽陽陽陽 = 遯, oldest=初
+    window_start = 14
+    bars[window_start] = yin(start + timedelta(days=window_start), 7176)
+    bars[window_start + 1] = yin(start + timedelta(days=window_start + 1), 6910)
+    bars[window_start + 2] = yang(start + timedelta(days=window_start + 2), 7237)
+    bars[window_start + 3] = yang(start + timedelta(days=window_start + 3), 7201)
+    bars[window_start + 4] = yang(start + timedelta(days=window_start + 4), 7183)
+    bars[window_start + 5] = yang(start + timedelta(days=window_start + 5), 7297)
+    report = report_for_index(bars, 19)
+    assert report.name == "遯"
+    assert [row["title"] for row in report.lines] == ["上九", "九五", "九四", "九三", "六二", "初六"]
+    assert report.lines[0]["yao"] == "上爻"
+    assert report.lines[-1]["yao"] == "初爻"
+    assert report.lines[-1]["text"] == "遯尾，厲，勿用有攸往。"
+    assert report.lines[0]["color"] == YAO_YANG
+    assert report.lines[-1]["color"] == YAO_YIN
+    public = report.as_public_dict()
+    assert public["yang_color"] == YANG
+    assert public["yin_color"] == YIN
+    assert public["yao_yang_color"] == YAO_YANG
+    assert public["yao_yin_color"] == YAO_YIN
+
+
+def test_yao_title_helpers():
+    assert yao_title(0, True) == "初九"
+    assert yao_title(0, False) == "初六"
+    assert yao_title(2, True) == "九三"
+    assert yao_title(4, False) == "六五"
+    assert yao_title(5, True) == "上九"
+    assert yao_title(5, False) == "上六"
 
 
 def test_ma20_and_history_report():

@@ -121,10 +121,14 @@ async function saveJournal(payload) {
   render();
 }
 
+function yaoColor(line) {
+  return line.color || (line.up ? "#9A9A9A" : "#F4F4F5");
+}
+
 function renderChart(data) {
   const chart = el("div", { class: "chart" });
   data.lines.forEach((line, i) => {
-    const color = line.up ? YANG : YIN;
+    const color = yaoColor(line);
     const barInner = line.up
       ? el("div", { class: "bar-yang", style: { background: color } })
       : el("div", { class: "bar-yin" }, [
@@ -140,6 +144,22 @@ function renderChart(data) {
     chart.append(row);
   });
   return el("div", { class: "chart-row" }, [chart, el("div", { class: "hex-name" }, data.name)]);
+}
+
+function renderYaoCi(data) {
+  const rows = [
+    el("p", { class: "block-title" }, "爻辭"),
+    el("p", { class: "yao-judgment" }, data.classic),
+  ];
+  for (const line of data.lines || []) {
+    rows.push(
+      el("p", { class: "yao-ci", "data-fade": "ci" }, [
+        el("span", { class: "yao-ci-title", style: { color: yaoColor(line) } }, line.title || line.yao),
+        el("span", { class: "yao-ci-text" }, line.text || ""),
+      ]),
+    );
+  }
+  return el("section", { class: "card yao-ci-card" }, rows);
 }
 
 function revealLines() {
@@ -201,6 +221,7 @@ function render() {
       ]),
     ]),
     renderChart(data),
+    renderYaoCi(data),
     el("h2", {}, "今日操作"),
     el(
       "div",

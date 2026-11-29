@@ -12,6 +12,8 @@ RISK_LOW = "低"
 RISK_HIGH = "高"
 YANG = "#1F8A65"
 YIN = "#E10600"
+YAO_YANG = "#9A9A9A"
+YAO_YIN = "#F4F4F5"
 
 
 @dataclass(frozen=True)
@@ -127,6 +129,8 @@ class DailyReport:
             data["vix_color"] = None if self.vix_up is None else (YANG if self.vix_up else YIN)
         data["yang_color"] = YANG
         data["yin_color"] = YIN
+        data["yao_yang_color"] = YAO_YANG
+        data["yao_yin_color"] = YAO_YIN
         # MA20 只用於計算，介面不展示數值。
         data.pop("ma20", None)
         data.pop("close", None)
@@ -155,19 +159,23 @@ def report_for_index(
     mean = ma20([b.close for b in bars[: index + 1]])
     auspicious = bool(info["auspicious"])
     risk = risk_level(auspicious=auspicious, close=last.close, ma=mean)
+    yao_ci = list(info["yao"])
     lines = []
     for i, bar in enumerate(reversed(window)):
         yao_index = 5 - i  # 上爻 ... 初爻 in display order
         yang = bar.yang
+        ci = yao_ci[yao_index]
         lines.append(
             {
                 "yao": YAO_NAMES[yao_index],
+                "title": str(ci["title"]),
+                "text": str(ci["text"]),
                 "date": bar.date.isoformat(),
                 "close": int(round(bar.close)),
                 "close_text": f"{int(round(bar.close)):,}",
                 "up": yang,
                 "label": "陽" if yang else "陰",
-                "color": YANG if yang else YIN,
+                "color": YAO_YANG if yang else YAO_YIN,
                 "trigram": info["upper"] if i == 1 else (info["lower"] if i == 4 else ""),
             }
         )

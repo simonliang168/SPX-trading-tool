@@ -15,62 +15,74 @@
   "lines": [
     {
       "yao": "上爻",
+      "title": "上九",
+      "text": "肥遯，无不利。",
       "date": "2026-11-27",
       "close": 7297,
       "close_text": "7,297",
       "up": true,
       "label": "陽",
-      "color": "#1F8A65",
+      "color": "#9A9A9A",
       "trigram": ""
     },
     {
       "yao": "五爻",
+      "title": "九五",
+      "text": "嘉遯，貞吉。",
       "date": "2026-11-25",
       "close": 7183,
       "close_text": "7,183",
       "up": true,
       "label": "陽",
-      "color": "#1F8A65",
+      "color": "#9A9A9A",
       "trigram": "乾"
     },
     {
       "yao": "四爻",
+      "title": "九四",
+      "text": "好遯，君子吉，小人否。",
       "date": "2026-11-24",
       "close": 7201,
       "close_text": "7,201",
       "up": true,
       "label": "陽",
-      "color": "#1F8A65",
+      "color": "#9A9A9A",
       "trigram": ""
     },
     {
       "yao": "三爻",
+      "title": "九三",
+      "text": "係遯，有疾厲，畜臣妾吉。",
       "date": "2026-11-23",
       "close": 7237,
       "close_text": "7,237",
       "up": true,
       "label": "陽",
-      "color": "#1F8A65",
+      "color": "#9A9A9A",
       "trigram": ""
     },
     {
       "yao": "二爻",
+      "title": "六二",
+      "text": "執之用黃牛之革，莫之勝說。",
       "date": "2026-11-20",
       "close": 6910,
       "close_text": "6,910",
       "up": false,
       "label": "陰",
-      "color": "#E10600",
+      "color": "#F4F4F5",
       "trigram": "艮"
     },
     {
       "yao": "初爻",
+      "title": "初六",
+      "text": "遯尾，厲，勿用有攸往。",
       "date": "2026-11-19",
       "close": 7176,
       "close_text": "7,176",
       "up": false,
       "label": "陰",
-      "color": "#E10600",
+      "color": "#F4F4F5",
       "trigram": ""
     }
   ],
@@ -82,6 +94,8 @@
   "vix_color": "#E10600",
   "yang_color": "#1F8A65",
   "yin_color": "#E10600",
+  "yao_yang_color": "#9A9A9A",
+  "yao_yin_color": "#F4F4F5",
   "history": [
     {
       "date": "2026-11-11",
