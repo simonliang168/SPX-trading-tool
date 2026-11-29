@@ -5,6 +5,8 @@
   --muted: #a1a1aa;
   --yang: #1f8a65;
   --yin: #e10600;
+  --yao-yang: #9a9a9a;
+  --yao-yin: #f4f4f5;
   --line: #2a2a30;
   --btn: #2a2a32;
   --radius: 12px;
@@ -223,6 +225,37 @@ h2 {
   font-weight: 600;
   color: #fff;
   flex-shrink: 0;
+}
+
+.yao-ci-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.yao-judgment {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.yao-ci {
+  margin: 0;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.yao-ci-title {
+  flex: 0 0 2.2em;
+  font-weight: 700;
+}
+
+.yao-ci-text {
+  flex: 1;
+  min-width: 0;
 }
 
 .actions {

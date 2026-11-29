@@ -48,6 +48,11 @@ def print_today() -> int:
     print("古文卦辭")
     print(format_classic(today.classic))
     print()
+    print("爻辭")
+    print(today.classic)
+    for line in today.lines:
+        print(f"{line['title']} {line['text']}")
+    print()
     print("白話卦辭")
     print(today.vernacular)
     print()
@@ -57,7 +62,7 @@ def print_today() -> int:
     for line in today.lines:
         mark = "陽" if line["up"] else "陰"
         tri = f"{line['trigram']} " if line["trigram"] else "   "
-        print(f"{tri}{_bar(line['up'])} {mark} {line['close_text']} {'↑' if line['up'] else '↓'}")
+        print(f"{tri}{_bar(line['up'])} {mark} {line['close_text']} {'↑' if line['up'] else '↓'}  {line['title']}")
     print(f"          {today.name}")
     print()
     print(f"今日操作：{entry.get('action') or '—'}")

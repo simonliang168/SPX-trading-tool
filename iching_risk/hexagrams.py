@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from iching_risk.yao_texts import YAO_TEXTS, yao_title
+
 TRIGRAMS = {
     0b000: "坤",
     0b001: "震",
@@ -434,9 +436,21 @@ def is_auspicious(code: int) -> bool:
     return code in AUSPICIOUS_CODES
 
 
-def lookup(code: int) -> dict[str, str | int | bool]:
+def lookup(code: int) -> dict[str, object]:
     name, classic, vernacular, market = HEXAGRAMS[code]
     lower, upper = trigram_names(code)
+    texts = YAO_TEXTS[code]
+    yao = []
+    for i in range(6):
+        yang = bool(code & (1 << i))
+        yao.append(
+            {
+                "index": i,
+                "yang": yang,
+                "title": yao_title(i, yang),
+                "text": texts[i],
+            }
+        )
     return {
         "code": code,
         "name": name,
@@ -447,4 +461,5 @@ def lookup(code: int) -> dict[str, str | int | bool]:
         "upper": upper,
         "auspicious": is_auspicious(code),
         "cast": "吉" if is_auspicious(code) else "凶",
+        "yao": yao,
     }

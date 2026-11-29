@@ -85,6 +85,32 @@ def test_daily_unexpected_error_is_json(monkeypatch):
     assert response.get_json()["error"] == "市場數據暫時無法取得"
 
 
+def test_data_journals_are_not_http(tmp_path, monkeypatch):
+    monkeypatch.setattr("iching_risk.journal.JOURNALS_DIR", tmp_path)
+    client = create_app().test_client()
+    assert client.get("/data/journals/dev/deadbeef.json").status_code == 404
+    assert client.get("/data").status_code == 404
+
+
+def test_journal_get_is_rate_limited(monkeypatch):
+    monkeypatch.setattr(
+        "iching_risk.server.viewer_from_headers",
+        lambda headers: {"verified": True, "sub": "user-a", "stage": "test"},
+    )
+    monkeypatch.setattr("iching_risk.server.rate_allow", lambda *args, **kwargs: False)
+    called = {"n": 0}
+
+    def load(*args, **kwargs):
+        called["n"] += 1
+        return {}
+
+    monkeypatch.setattr("iching_risk.server.load_journal", load)
+    response = create_app().test_client().get("/api/journal")
+    assert response.status_code == 429
+    assert response.get_json()["error"] == "請求過於頻繁"
+    assert called["n"] == 0
+
+
 def test_daily_rate_limit_skips_market(monkeypatch):
     monkeypatch.setattr("iching_risk.server.rate_allow", lambda *args, **kwargs: False)
     called = {"n": 0}
