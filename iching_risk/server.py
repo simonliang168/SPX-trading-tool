@@ -86,11 +86,21 @@ def create_app() -> Flask:
         except Exception:
             return jsonify({"error": "市場數據暫時無法取得"}), 503
 
+    @app.get("/data/<path:rest>")
+    def block_data(rest: str):
+        return "", 404
+
+    @app.get("/data")
+    def block_data_root():
+        return "", 404
+
     @app.get("/api/journal")
     def get_journal():
         identity, reason = _viewer()
         if identity is None:
             return jsonify({"error": "需要登入", "reason": reason}), 401, PRIVATE
+        if not rate_allow(f"journal-get:{identity['sub']}"):
+            return jsonify({"error": "請求過於頻繁"}), 429, {**PRIVATE, **TOO_MANY}
         journal = load_journal(identity["sub"], identity.get("stage"))
         return jsonify(journal), 200, PRIVATE
 

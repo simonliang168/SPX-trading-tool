@@ -52,6 +52,7 @@ async function viewer(request) {
 export async function GET(request) {
   const who = await viewer(request);
   if (!who.ok) return json({ error: "需要登入", reason: who.reason }, 401);
+  if (!allow(`journal-get:${who.sub}`)) return json({ error: "請求過於頻繁" }, 429);
   const data = await pythonJson(
     ["journal-get"],
     JSON.stringify({ owner: who.sub, stage: who.stage }),

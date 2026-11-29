@@ -37,3 +37,19 @@ def test_cli_owner_isolated_from_web_user(journals: Path):
     journal.upsert(journal.CLI_OWNER, "2026-11-27", action="減倉", stage="cli")
     assert journal.load("user-a") == {}
     assert journal.load(journal.CLI_OWNER, "cli")["2026-11-27"]["action"] == "減倉"
+
+
+def test_default_dir_is_outside_shipped_data():
+    assert journal._default_journals_dir().resolve() != (journal.ROOT / "data" / "journals").resolve()
+    assert "data/journals" not in str(journal._default_journals_dir().resolve())
+
+
+def test_filename_is_not_sha256_of_owner(journals: Path):
+    import hashlib
+
+    journal.upsert("user:12345", "2026-11-27", action="觀望")
+    guessed = hashlib.sha256(b"user:12345").hexdigest()[:32] + ".json"
+    assert not (journals / "dev" / guessed).exists()
+    files = list(journals.rglob("*.json"))
+    assert len(files) == 1
+    assert files[0].name != guessed

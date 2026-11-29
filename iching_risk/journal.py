@@ -1,15 +1,18 @@
-"""Per-owner journal files. Never a shared web log."""
+"""Per-owner journal files. Never a shared web log. Never under the shipped tree."""
 
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
+import os
 import re
+import secrets
+import tempfile
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
-JOURNALS_DIR = ROOT / "data" / "journals"
 CLI_OWNER = "cli-local"
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 ACTIONS = frozenset({"加倉", "減倉", "觀望"})
@@ -22,6 +25,16 @@ class JournalError(ValueError):
     pass
 
 
+def _default_journals_dir() -> Path:
+    env = os.environ.get("ICHING_JOURNAL_DIR", "").strip()
+    if env:
+        return Path(env)
+    return Path(tempfile.gettempdir()) / "iching-risk-journals"
+
+
+JOURNALS_DIR = _default_journals_dir()
+
+
 def _stage(stage: str | None) -> str:
     raw = (stage or "dev").lower()
     if not STAGE_RE.match(raw):
@@ -29,11 +42,42 @@ def _stage(stage: str | None) -> str:
     return raw
 
 
+def _hmac_key() -> bytes:
+    env = os.environ.get("ICHING_JOURNAL_KEY", "").encode("utf-8")
+    if env:
+        return env
+    path = JOURNALS_DIR / ".hmac-key"
+    try:
+        if path.is_file():
+            return path.read_bytes()
+        JOURNALS_DIR.mkdir(parents=True, exist_ok=True)
+        key = secrets.token_bytes(32)
+        path.write_bytes(key)
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
+        return key
+    except OSError:
+        return secrets.token_bytes(32)
+
+
+def _owner_digest(owner: str, stage: str) -> str:
+    payload = f"{stage}\n{owner}".encode("utf-8")
+    return hmac.new(_hmac_key(), payload, hashlib.sha256).hexdigest()
+
+
 def _owner_file(owner: str, stage: str | None = None) -> Path:
     if not owner or not isinstance(owner, str):
         raise JournalError("缺少使用者")
-    digest = hashlib.sha256(owner.encode("utf-8")).hexdigest()[:32]
-    return JOURNALS_DIR / _stage(stage) / f"{digest}.json"
+    staged = _stage(stage)
+    path = (JOURNALS_DIR / staged / f"{_owner_digest(owner, staged)}.json").resolve()
+    data_root = (ROOT / "data").resolve()
+    try:
+        path.relative_to(data_root)
+    except ValueError:
+        return path
+    raise JournalError("日誌路徑無效")
 
 
 def _clean(data: Any) -> dict[str, dict[str, Any]]:
