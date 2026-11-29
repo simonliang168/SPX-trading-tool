@@ -16,6 +16,7 @@ from iching_risk.engine import Bar
 EASTERN = ZoneInfo("America/New_York")
 ROOT = Path(__file__).resolve().parent.parent
 CACHE_PATH = ROOT / "data" / "cache.json"
+SEED_PATH = ROOT / "data" / "seed.json"
 SESSION_CLOSE = time(16, 0)
 
 
@@ -69,18 +70,44 @@ def _drop_unclosed(bars: list[Bar], now: datetime | None = None) -> list[Bar]:
     return [b for b in bars if b.date <= cutoff]
 
 
-def _read_cache() -> dict[str, Any] | None:
-    if not CACHE_PATH.exists():
+def _read_json(path: Path) -> dict[str, Any] | None:
+    if not path.exists():
         return None
     try:
-        return json.loads(CACHE_PATH.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
 
 
+def _read_cache() -> dict[str, Any] | None:
+    return _read_json(CACHE_PATH)
+
+
+def _read_fallback() -> dict[str, Any] | None:
+    return _read_cache() or _read_json(SEED_PATH)
+
+
 def _write_cache(payload: dict[str, Any]) -> None:
-    CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    CACHE_PATH.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    try:
+        CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        CACHE_PATH.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _market_from_cache(cached: dict[str, Any]) -> tuple[list[Bar], dict[date, tuple[float, float | None]]]:
+    bars = [
+        Bar(date=date.fromisoformat(item["date"]), open=item["open"], close=item["close"])
+        for item in cached["spx"]
+    ]
+    vix: dict[date, tuple[float, float | None]] = {}
+    prev = None
+    for item in cached.get("vix") or []:
+        day = date.fromisoformat(item["date"])
+        close = float(item["close"])
+        vix[day] = (close, prev)
+        prev = close
+    return bars, vix
 
 
 def _download(ticker: str, period: str = "6mo"):
@@ -101,37 +128,32 @@ def fetch_market(force: bool = False) -> tuple[list[Bar], dict[date, tuple[float
     cutoff = last_closed_session_date()
     cached = None if force else _read_cache()
     if cached and cached.get("as_of") == cutoff.isoformat() and cached.get("spx"):
-        bars = [
-            Bar(date=date.fromisoformat(item["date"]), open=item["open"], close=item["close"])
-            for item in cached["spx"]
-        ]
-        vix: dict[date, tuple[float, float | None]] = {}
-        prev = None
-        for item in cached.get("vix") or []:
-            day = date.fromisoformat(item["date"])
-            close = float(item["close"])
-            vix[day] = (close, prev)
-            prev = close
-        return bars, vix
+        return _market_from_cache(cached)
 
-    spx_df = _download("^GSPC")
-    vix_df = _download("^VIX", period="6mo")
-    if spx_df is None or spx_df.empty:
-        raise RuntimeError("未能下載 ^GSPC")
-    bars = _drop_unclosed(_to_bars(spx_df))
-    vix_bars = _drop_unclosed(_to_bars(vix_df)) if vix_df is not None and not vix_df.empty else []
-    vix_map: dict[date, tuple[float, float | None]] = {}
-    prev = None
-    vix_payload = []
-    for bar in vix_bars:
-        vix_map[bar.date] = (bar.close, prev)
-        vix_payload.append({"date": bar.date.isoformat(), "close": bar.close})
-        prev = bar.close
-    _write_cache(
-        {
-            "as_of": cutoff.isoformat(),
-            "spx": [{"date": b.date.isoformat(), "open": b.open, "close": b.close} for b in bars],
-            "vix": vix_payload,
-        }
-    )
-    return bars, vix_map
+    try:
+        spx_df = _download("^GSPC")
+        vix_df = _download("^VIX", period="6mo")
+        if spx_df is None or spx_df.empty:
+            raise RuntimeError("未能下載 ^GSPC")
+        bars = _drop_unclosed(_to_bars(spx_df))
+        vix_bars = _drop_unclosed(_to_bars(vix_df)) if vix_df is not None and not vix_df.empty else []
+        vix_map: dict[date, tuple[float, float | None]] = {}
+        prev = None
+        vix_payload = []
+        for bar in vix_bars:
+            vix_map[bar.date] = (bar.close, prev)
+            vix_payload.append({"date": bar.date.isoformat(), "close": bar.close})
+            prev = bar.close
+        _write_cache(
+            {
+                "as_of": cutoff.isoformat(),
+                "spx": [{"date": b.date.isoformat(), "open": b.open, "close": b.close} for b in bars],
+                "vix": vix_payload,
+            }
+        )
+        return bars, vix_map
+    except Exception:
+        stale = _read_fallback()
+        if stale and stale.get("spx"):
+            return _market_from_cache(stale)
+        raise RuntimeError("市場數據暫時無法取得")

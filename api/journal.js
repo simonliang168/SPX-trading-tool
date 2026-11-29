@@ -78,6 +78,6 @@ export async function PUT(request) {
     const data = await pythonJson(["journal-put"], payload);
     return json(data);
   } catch (exc) {
-    return json({ error: String(exc.message || exc) }, 400);
+    return json({ error: "無法儲存" }, 400);
   }
 }

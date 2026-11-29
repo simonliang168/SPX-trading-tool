@@ -59,6 +59,16 @@ def test_daily_stays_public(monkeypatch):
     assert response.get_json()["name"] == "遯"
 
 
+def test_daily_unexpected_error_is_json(monkeypatch):
+    monkeypatch.setattr(
+        "iching_risk.server.market_payload",
+        lambda: (_ for _ in ()).throw(ValueError("boom")),
+    )
+    response = create_app().test_client().get("/api/daily")
+    assert response.status_code == 503
+    assert response.get_json()["error"] == "市場數據暫時無法取得"
+
+
 def test_daily_rate_limit_skips_market(monkeypatch):
     monkeypatch.setattr("iching_risk.server.rate_allow", lambda *args, **kwargs: False)
     called = {"n": 0}
