@@ -53,3 +53,49 @@ def test_filename_is_not_sha256_of_owner(journals: Path):
     files = list(journals.rglob("*.json"))
     assert len(files) == 1
     assert files[0].name != guessed
+
+
+def test_unreadable_hmac_key_fails(journals: Path, monkeypatch):
+    key = journals / ".hmac-key"
+    key.write_bytes(b"stable-key")
+    real = Path.read_bytes
+
+    def blocked(self: Path):
+        if self.name == ".hmac-key":
+            raise OSError("denied")
+        return real(self)
+
+    monkeypatch.setattr(Path, "read_bytes", blocked)
+    with pytest.raises(journal.JournalError, match="金鑰"):
+        journal.upsert("user-a", "2026-11-27", action="觀望")
+
+
+def test_existing_key_is_not_replaced(journals: Path):
+    key_path = journals / ".hmac-key"
+    key_path.write_bytes(b"A" * 32)
+    assert journal._hmac_key() == b"A" * 32
+    assert journal._hmac_key() == b"A" * 32
+    assert key_path.read_bytes() == b"A" * 32
+
+
+def test_rejects_dir_under_web(monkeypatch):
+    import shutil
+
+    target = journal.WEB_DIR / "_journal_probe"
+    monkeypatch.setattr(journal, "JOURNALS_DIR", target)
+    try:
+        with pytest.raises(journal.JournalError, match="路徑"):
+            journal.upsert("user-a", "2026-11-27", action="觀望")
+        assert not (target / ".hmac-key").exists()
+    finally:
+        shutil.rmtree(target, ignore_errors=True)
+
+
+def test_key_and_journal_modes(journals: Path):
+    journal.upsert("user-a", "2026-11-27", action="觀望")
+    key = journals / ".hmac-key"
+    files = list(journals.rglob("*.json"))
+    assert key.stat().st_mode & 0o777 == 0o600
+    assert journals.stat().st_mode & 0o777 == 0o700
+    assert files[0].stat().st_mode & 0o777 == 0o600
+    assert files[0].parent.stat().st_mode & 0o777 == 0o700
