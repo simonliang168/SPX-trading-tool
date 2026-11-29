@@ -44,3 +44,18 @@ def test_fetch_market_falls_back_to_seed(tmp_path, monkeypatch):
     bars, vix = market.fetch_market(force=True)
     assert bars == [Bar(date=datetime(2026, 11, 27).date(), open=1.0, close=2.0)]
     assert vix == {}
+
+
+def test_fetch_market_uses_package_seed_without_yfinance(tmp_path, monkeypatch):
+    from iching_risk import market
+
+    monkeypatch.setattr(market, "CACHE_PATH", tmp_path / "missing-cache.json")
+    monkeypatch.setattr(market, "SEED_PATH", tmp_path / "missing-seed.json")
+    monkeypatch.setattr(
+        market,
+        "_download_live",
+        lambda: (_ for _ in ()).throw(ImportError("yfinance")),
+    )
+    bars, vix = market.fetch_market(force=True)
+    assert len(bars) >= 6
+    assert bars[-1].date.isoformat() >= "2026-11-01"

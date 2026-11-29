@@ -4,19 +4,20 @@ from __future__ import annotations
 
 import json
 import warnings
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
-import yfinance as yf
-
 from iching_risk.engine import Bar
 
 EASTERN = ZoneInfo("America/New_York")
-ROOT = Path(__file__).resolve().parent.parent
+PACKAGE_DIR = Path(__file__).resolve().parent
+ROOT = PACKAGE_DIR.parent
 CACHE_PATH = ROOT / "data" / "cache.json"
-SEED_PATH = ROOT / "data" / "seed.json"
+SEED_PATH = PACKAGE_DIR / "seed.json"
+DOWNLOAD_TIMEOUT_S = 8
 SESSION_CLOSE = time(16, 0)
 
 
@@ -83,8 +84,18 @@ def _read_cache() -> dict[str, Any] | None:
     return _read_json(CACHE_PATH)
 
 
+def _read_package_seed() -> dict[str, Any] | None:
+    try:
+        from importlib.resources import files
+
+        raw = files("iching_risk").joinpath("seed.json").read_text(encoding="utf-8")
+        return json.loads(raw)
+    except (OSError, json.JSONDecodeError, ModuleNotFoundError, FileNotFoundError, AttributeError, ValueError, TypeError):
+        return _read_json(ROOT / "data" / "seed.json")
+
+
 def _read_fallback() -> dict[str, Any] | None:
-    return _read_cache() or _read_json(SEED_PATH)
+    return _read_cache() or _read_json(SEED_PATH) or _read_package_seed()
 
 
 def _write_cache(payload: dict[str, Any]) -> None:
@@ -111,6 +122,8 @@ def _market_from_cache(cached: dict[str, Any]) -> tuple[list[Bar], dict[date, tu
 
 
 def _download(ticker: str, period: str = "6mo"):
+    import yfinance as yf
+
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         return yf.download(
@@ -123,6 +136,10 @@ def _download(ticker: str, period: str = "6mo"):
         )
 
 
+def _download_live() -> tuple[Any, Any]:
+    return _download("^GSPC"), _download("^VIX", period="6mo")
+
+
 def fetch_market(force: bool = False) -> tuple[list[Bar], dict[date, tuple[float, float | None]]]:
     """Return SPX closed bars and VIX close/prev by date."""
     cutoff = last_closed_session_date()
@@ -131,8 +148,8 @@ def fetch_market(force: bool = False) -> tuple[list[Bar], dict[date, tuple[float
         return _market_from_cache(cached)
 
     try:
-        spx_df = _download("^GSPC")
-        vix_df = _download("^VIX", period="6mo")
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            spx_df, vix_df = pool.submit(_download_live).result(timeout=DOWNLOAD_TIMEOUT_S)
         if spx_df is None or spx_df.empty:
             raise RuntimeError("未能下載 ^GSPC")
         bars = _drop_unclosed(_to_bars(spx_df))
